@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phishing Detector</title>
+  <!-- If you keep an external stylesheet, you can remove the inlined styles below
+       and move them into styles.css. The inlined CSS makes this file portable. -->
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(255, 255, 255, 0.06);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --text: #e8eefc;
+      --muted: #a9b3c9;
+      --ok: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --accent1: #6366f1;
+      --accent2: #06b6d4;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f5f7fb;
+        --panel: rgba(255, 255, 255, 0.9);
+        --panel-border: rgba(15, 23, 42, 0.08);
+        --text: #0f172a;
+        --muted: #475569;
+        --shadow: 0 10px 30px rgba(2, 8, 23, 0.08);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, Noto Sans, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at -10% -10%, rgba(99,102,241,0.25), transparent 60%),
+        radial-gradient(1000px 500px at 110% 0%, rgba(6,182,212,0.25), transparent 60%),
+        var(--bg);
+      min-width: 320px;
+    }
+
+    .wrap {
+      padding: 18px 16px 16px;
+      max-width: 460px;
+    }
+
+    .card {
+      border-radius: var(--radius);
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(6,182,212,0.25));
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      box-shadow: 0 8px 16px rgba(99,102,241,0.35);
+      display: grid; place-items: center; color: white; font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    h3 { margin: 0; font-size: 16px; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+    .section { padding: 14px 16px; }
+
+    .status {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border: 1px dashed var(--panel-border);
+      background: rgba(255,255,255,0.03);
+      padding: 10px 12px; border-radius: 12px;
+    }
+
+    .btn {
+      border: 1px solid var(--panel-border);
+      background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
+      color: var(--text);
+      padding: 8px 12px; border-radius: 10px;
+      cursor: pointer; font-weight: 600; font-size: 12px;
+      transition: transform .05s ease, border-color .2s ease;
+    }
+    .btn:hover { border-color: rgba(99,102,241,0.6); }
+    .btn:active { transform: translateY(1px); }
+
+    .loading { display: none; margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+    .result {
+      margin-top: 8px; font-size: 13px; min-height: 18px;
+    }
+
+    .badge { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-size:12px; font-weight:700; }
+    .badge.safe { background: rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.35); color: #22c55e; }
+    .badge.phishing { background: rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.35); color: #ef4444; }
+    .badge.warn { background: rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color: #f59e0b; }
+
+    .divider { height: 1px; background: var(--panel-border); margin: 8px 0 0; }
+
+    .history {
+      display: grid; gap: 8px; margin-top: 10px;
+      max-height: 260px; overflow: auto; padding-right: 4px;
+    }
+
+    .history-entry { position: relative; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--panel-border); }
+    .history-entry:before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; border-radius:12px 0 0 12px; opacity:0.9; }
+    .history-entry.safe:before { background: var(--ok); }
+    .history-entry.phishing:before { background: var(--danger); }
+
+    .entry-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .url { color: var(--text); font-size: 12px; word-break: break-all; }
+    .time { color: var(--muted); font-size: 11px; }
+
+    .entry-actions { display:flex; align-items:center; gap:8px; margin-top: 8px; }
+    .report-link, .copy-link {
+      color: var(--danger); text-decoration: none; font-size: 12px; font-weight: 600;
+    }
+    .copy-link { color: var(--accent2); }
+    .report-link:hover, .copy-link:hover { text-decoration: underline; }
+
+    /* Micro animations */
+    @keyframes pulse {
+      0% { opacity: .6; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.02); }
+      100% { opacity: .6; transform: scale(1); }
+    }
+    #loading[data-active="true"] { display:block; animation: pulse 1.2s ease-in-out infinite; }
+
+    /* Scrollbar (Chromium) */
+    .history::-webkit-scrollbar { width: 8px; }
+    .history::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="region" aria-label="Phishing Detector">
+      <div class="header">
+        <div class="logo" aria-hidden="true">PD</div>
+        <div>
+          <h3>Phishing URL Checker</h3>
+          <div class="sub">Real‑time risk insights for the page you’re on</div>
+        </div>
+      </div>
+
+      <div class="section" id="currentStatus">
+        <div class="status" aria-live="polite" aria-atomic="true">
+          <div>
+            <strong>Status:</strong>
+            <span id="result" class="result"></span>
+          </div>
+          <button class="btn" id="rescanBtn" type="button" title="Re-scan current tab">↻ Re‑scan</button>
+        </div>
+        <div id="loading" class="loading" role="status">⏳ Scanning…</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section">
+        <h4 style="margin:0 0 8px 0; font-size:13px; letter-spacing:.2px;">Recent Scans</h4>
+        <div id="history" class="history" aria-live="polite" aria-atomic="false"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional: minimal helper script so this file is nice standalone.
+       If your extension already supplies popup.js, keep that and remove this. -->
+  <script>
+    // These helpers are only for visual demo if popup.js doesn’t set content.
+    (function initDemoBridge(){
+      const hasExternal = document.querySelector('script[src="popup.js"]');
+      if (hasExternal) return; // your real logic will run
+      const result = document.getElementById('result');
+      const loading = document.getElementById('loading');
+      const history = document.getElementById('history');
+      const rescanBtn = document.getElementById('rescanBtn');
+
+      const samples = [
+        { url: 'https://bank.example.com', verdict: 'safe', time: 'just now' },
+        { url: 'http://xn--paypl-6ve.com/login', verdict: 'phishing', time: '2m ago' },
+        { url: 'https://drive.google.com/file/abc', verdict: 'safe', time: '6m ago' },
+        { url: 'http://secure-update.example.net/verify.exe', verdict: 'phishing', time: '12m ago' }
+      ];
+
+      function setStatus(verdict) {
+        const badge = document.createElement('span');
+        badge.className = `badge ${verdict}`;
+        badge.textContent = verdict === 'safe' ? 'SAFE' : verdict === 'phishing' ? 'PHISHING' : 'WARNING';
+        result.innerHTML = '';
+        result.appendChild(badge);
+      }
+
+      function addHistoryItem({url, verdict, time}) {
+        const item = document.createElement('div');
+        item.className = `history-entry ${verdict}`;
+        item.innerHTML = `
+          <div class="entry-top">
+            <div class="url" title="${url}">${url}</div>
+            <div class="time">${time}</div>
+          </div>
+          <div class="entry-actions">
+            <a href="#" class="report-link" role="button">Report false ${verdict === 'safe' ? 'positive' : 'negative'}</a>
+            <a href="#" class="copy-link" role="button">Copy URL</a>
+          </div>`;
+        item.querySelector('.copy-link').addEventListener('click', (e)=>{
+          e.preventDefault();
+          navigator.clipboard.writeText(url).then(()=>{
+            e.target.textContent = 'Copied!';
+            setTimeout(()=> e.target.textContent = 'Copy URL', 1200);
+          });
+        });
+        history.prepend(item);
+      }
+
+      function simulateScan(){
+        loading.setAttribute('data-active','true');
+        setTimeout(()=>{
+          loading.removeAttribute('data-active');
+          const pick = samples[Math.floor(Math.random()*samples.length)];
+          setStatus(pick.verdict);
+          addHistoryItem(pick);
+        }, 900);
+      }
+
+      rescanBtn.addEventListener('click', simulateScan);
+      // initial
+      setStatus('warn');
+      simulateScan();
+    })();
+  </script>
+
+  <!-- Keep this if your extension provides logic -->
+  <script src="popup.js" defer></script>
+</body>
+</html>
